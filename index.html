@@ -1,6 +1,330 @@
 <!DOCTYPE html>
-<html>
-  <body>
-    <h1>Hello world</h1>
-  </body>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lib Dem MPs — Parliamentary Contributions</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f7f8fa;
+      color: #1a1a1a;
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      background: #fff;
+      border-bottom: 3px solid #FAA61A;
+      padding: 1.25rem 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .header-left h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: #1a1a1a;
+    }
+
+    .header-left p {
+      font-size: 0.8rem;
+      color: #888;
+      margin-top: 0.15rem;
+    }
+
+    /* ── Sync button ── */
+    #syncBtn {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      background: #FAA61A;
+      color: #fff;
+      border: none;
+      padding: 0.5rem 1.1rem;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+      white-space: nowrap;
+    }
+
+    #syncBtn:hover:not(:disabled) { background: #e8951a; }
+    #syncBtn:disabled { background: #ccc; cursor: not-allowed; }
+
+    .spin {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(255,255,255,0.4);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Main content ── */
+    main {
+      max-width: 1100px;
+      margin: 2rem auto;
+      padding: 0 2rem;
+    }
+
+    /* ── Status banner ── */
+    #status {
+      display: none;
+      padding: 0.75rem 1rem;
+      border-radius: 6px;
+      font-size: 0.875rem;
+      margin-bottom: 1.5rem;
+    }
+
+    #status.info    { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; display: block; }
+    #status.success { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; display: block; }
+    #status.error   { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; display: block; }
+
+    /* ── Card ── */
+    .card {
+      background: #fff;
+      border-radius: 8px;
+      border: 1px solid #e8e9ec;
+      overflow: hidden;
+    }
+
+    /* ── Table ── */
+    table { width: 100%; border-collapse: collapse; }
+
+    thead th {
+      padding: 0.75rem 1rem;
+      text-align: left;
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #6b7280;
+      background: #f9fafb;
+      border-bottom: 1px solid #e8e9ec;
+    }
+
+    thead th.num { text-align: center; }
+
+    tbody td {
+      padding: 0.9rem 1rem;
+      border-bottom: 1px solid #f3f4f6;
+      font-size: 0.875rem;
+      vertical-align: middle;
+    }
+
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover td { background: #fafbfc; }
+
+    .mp-name       { font-weight: 600; color: #111; }
+    .constituency  { font-size: 0.8rem; color: #888; margin-top: 0.15rem; }
+
+    /* ── Count badges ── */
+    td.num { text-align: center; }
+
+    .badge {
+      display: inline-block;
+      min-width: 2rem;
+      padding: 0.2rem 0.5rem;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .badge.has-data { background: #eff6ff; color: #2563eb; }
+    .badge.no-data  { background: #f3f4f6; color: #9ca3af; }
+
+    /* ── Column header colours ── */
+    .col-votes    { color: #7c3aed !important; }
+    .col-spoken   { color: #0891b2 !important; }
+    .col-wq       { color: #059669 !important; }
+    .col-edm      { color: #d97706 !important; }
+
+    .badge.col-votes  { background: #f5f3ff; color: #7c3aed; }
+    .badge.col-spoken { background: #ecfeff; color: #0891b2; }
+    .badge.col-wq     { background: #ecfdf5; color: #059669; }
+    .badge.col-edm    { background: #fffbeb; color: #d97706; }
+
+    /* ── Empty / loading states ── */
+    .placeholder {
+      padding: 4rem 2rem;
+      text-align: center;
+      color: #9ca3af;
+      font-size: 0.9rem;
+    }
+
+    .placeholder strong {
+      display: block;
+      font-size: 1rem;
+      color: #6b7280;
+      margin-bottom: 0.4rem;
+    }
+
+    /* ── Footer ── */
+    footer {
+      text-align: center;
+      font-size: 0.75rem;
+      color: #bbb;
+      padding: 2rem;
+      margin-top: 1rem;
+    }
+
+    footer a { color: #bbb; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-left">
+      <h1>Lib Dem MPs</h1>
+      <p>Parliamentary contributions tracker · UK Parliament API</p>
+    </div>
+    <button id="syncBtn" onclick="syncData()">Sync data</button>
+  </header>
+
+  <main>
+    <div id="status"></div>
+
+    <div class="card">
+      <table id="mpTable" style="display:none">
+        <thead>
+          <tr>
+            <th>MP</th>
+            <th>Constituency</th>
+            <th class="num col-votes">Votes</th>
+            <th class="num col-spoken">Spoken</th>
+            <th class="num col-wq">Written&nbsp;Qs</th>
+            <th class="num col-edm">EDMs</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+
+      <div id="loadingState" class="placeholder">
+        <strong>Loading&hellip;</strong>
+        Fetching MPs from database
+      </div>
+
+      <div id="emptyState" class="placeholder" style="display:none">
+        <strong>No data yet</strong>
+        Click <em>Sync data</em> to pull the latest from Parliament.
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    Data sourced from the <a href="https://members-api.parliament.uk" target="_blank" rel="noopener">UK Parliament API</a>
+  </footer>
+
+  <script>
+    function esc(str) {
+      const d = document.createElement('div');
+      d.textContent = str ?? '';
+      return d.innerHTML;
+    }
+
+    function badge(n, cls) {
+      const klass = n > 0 ? `badge ${cls}` : 'badge no-data';
+      return `<span class="${klass}">${n}</span>`;
+    }
+
+    function setStatus(msg, type) {
+      const el = document.getElementById('status');
+      el.textContent = msg;
+      el.className = type;
+    }
+
+    function clearStatus() {
+      const el = document.getElementById('status');
+      el.className = '';
+      el.style.display = 'none';
+    }
+
+    function renderTable(mps) {
+      document.getElementById('loadingState').style.display = 'none';
+      document.getElementById('emptyState').style.display = 'none';
+
+      if (mps.length === 0) {
+        document.getElementById('mpTable').style.display = 'none';
+        document.getElementById('emptyState').style.display = 'block';
+        return;
+      }
+
+      const tbody = document.getElementById('tbody');
+      tbody.innerHTML = mps.map(mp => `
+        <tr>
+          <td>
+            <div class="mp-name">${esc(mp.name)}</div>
+          </td>
+          <td class="constituency">${esc(mp.constituency)}</td>
+          <td class="num">${badge(mp.vote_count,             'col-votes')}</td>
+          <td class="num">${badge(mp.spoken_count,           'col-spoken')}</td>
+          <td class="num">${badge(mp.written_question_count, 'col-wq')}</td>
+          <td class="num">${badge(mp.edm_count,              'col-edm')}</td>
+        </tr>
+      `).join('');
+
+      document.getElementById('mpTable').style.display = 'table';
+    }
+
+    async function loadMPs() {
+      try {
+        const res = await fetch('/api/mps');
+        if (!res.ok) throw new Error(`Server returned ${res.status}`);
+        const mps = await res.json();
+        if (mps.error) throw new Error(mps.error);
+        renderTable(mps);
+      } catch (e) {
+        document.getElementById('loadingState').style.display = 'none';
+        setStatus('Could not load MP data: ' + e.message, 'error');
+      }
+    }
+
+    async function syncData() {
+      const btn = document.getElementById('syncBtn');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spin"></span> Syncing…';
+      setStatus('Fetching data from the UK Parliament API — this takes a few seconds…', 'info');
+
+      try {
+        const res = await fetch('/api/sync');
+        const result = await res.json();
+
+        if (result.error) {
+          setStatus('Sync failed: ' + result.error, 'error');
+        } else {
+          const warnings = result.errors?.length
+            ? ` (${result.errors.length} warning${result.errors.length > 1 ? 's' : ''} — check console)`
+            : '';
+          setStatus(
+            `Synced ${result.mps} MP${result.mps !== 1 ? 's' : ''}, ` +
+            `${result.votes} votes, ` +
+            `${result.contributions} contributions.` +
+            warnings,
+            'success'
+          );
+          if (result.errors?.length) console.warn('Sync warnings:', result.errors);
+          await loadMPs();
+        }
+      } catch (e) {
+        setStatus('Sync failed: ' + e.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = 'Sync data';
+      }
+    }
+
+    // Load on page open
+    loadMPs();
+  </script>
+</body>
 </html>
